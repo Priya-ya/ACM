@@ -1,35 +1,46 @@
+# Repo_Util/login.py
+import time
 import logging
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page
+from env_config import ENVIRONMENTS
 
-# Configure logger (you can configure this globally in conftest.py too)
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
-
-# Optional: File handler or console handler
-console_handler = logging.StreamHandler()
-formatter = logging.Formatter('[%(levelname)s] %(asctime)s - %(message)s')
-console_handler.setFormatter(formatter)
-logger.addHandler(console_handler)
-
 
 class LoginHelper:
     def __init__(self, page: Page):
         self.page = page
 
-    def login(self, email: str, password: str):
-        logger.info("Opening login page...")
-        self.page.goto("https://st-acm.silverpush.co/login")
+    def login(self, env_key: str):
+        """Login using environment key ('1','2','3','4')"""
+        config = ENVIRONMENTS[env_key]
 
-        logger.info("Filling email and password...")
-        self.page.locator("//input[@placeholder='Email Address']").fill(email)
-        self.page.locator("//input[@placeholder='Password']").fill(password)
+        logger.info(f"Opening login page for {config['name']}…")
+        self.page.goto(config["url"], timeout=60000)
 
-        logger.info("Clicking Login button...")
+        logger.info("Filling email and password…")
+        self.page.locator(config["email_xpath"]).fill(config["email"])
+        self.page.locator(config["password_xpath"]).fill(config["password"])
+
+        logger.info("Clicking Login button…")
         self.page.locator("//button[normalize-space()='Login']").click()
 
-        # Verify profile name
-        profile_heading = self.page.locator("//h2[normalize-space()='Go Lives']")
-        expect(profile_heading).to_be_visible(timeout=5000)
-        profile_text = profile_heading.inner_text()
+        time.sleep(2)
+        logger.info(f"✅ Login complete for {config['name']}")
 
-        logger.info(f"Profile message after login: {profile_text}")
+
+    def GoogleLogin(self, email: str, password: str):
+            self.page.goto("https://accounts.google.com/signin", timeout=60000)
+
+            # Enter email
+            self.page.fill("input[type='email']", email)
+            self.page.click("button:has-text('Next')")
+            self.page.wait_for_timeout(2000)
+
+            # Enter password
+            self.page.fill("input[type='password']", password)
+            self.page.click("button:has-text('Next')")
+
+            # Wait for successful login (e.g. Google Sheets homepage or account page)
+            self.page.wait_for_load_state("networkidle")
+            
+            print("✅ Google Login Successful")

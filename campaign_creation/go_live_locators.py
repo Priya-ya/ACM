@@ -15,8 +15,8 @@ class GoLiveLocators:
     
 
     SELECT_COUNTRY_ITEM = "//div[@id='countryServing']//ul[@class='nav']//li" 
-    SELECT_AGENCY_ITEM = "//div[@id='agency']//ul[@class='nav']//li"
-    SELECT_BRAND_ITEM = "//div[@id='brand']//ul[@class='nav']//li"
+    SELECT_AGENCY_ITEM = "//button[normalize-space()='Select agency']/following-sibling::div//li"
+    SELECT_BRAND_ITEM = "//button[normalize-space()='Select brand']/following-sibling::div//li"
     SELECT_CATEGORY_ITEM = "//div[@id='product_category']//ul[@class='nav']//li"
 
     CREATE_GO_LIVE = "//span[normalize-space()='Create Go Live']"
@@ -27,14 +27,14 @@ class GoLiveLocators:
     SEARCH_COUNTRY = "//div[@id='countryServing']//div[@class='is-search']//input"
 
     SELECT_AGENCY_BUTTON = "//button[normalize-space()='Select agency']"
-    SEARCH_AGENCY = "//div[@id='agency']//div[@class='is-search']//input"
+    SEARCH_AGENCY = '//input[@placeholder="Search Agency Name"]'
 
     SEARCH_BRAND = "//input[@placeholder='Search Brand']"
-    BRAND_BTN = "//button[normalize-space()='Select brand']"
+    BRAND_BTN = '//button[normalize-space()="Select brand"]'
 
     SALES_RESPONSIBLE_BUTTON = "//button[normalize-space()='Select Sales POC']"
     SALES_RESPONSIBLE_INPUT = "//input[@placeholder='Search Sales(POC)']"
-    SALES_RESPONSIBLE_ITEM = "//li[normalize-space()= '{}')]"
+    SALES_RESPONSIBLE_ITEM = "//div[@id='salesResponsible']//ul[@class='nav']//li"
 
     SELECT_CATEGORY_BUTTON = "//button[normalize-space()='Select Campaign Category']"
     CATEGORY_INPUT = "//input[@placeholder='Search Campaign Category']"
@@ -62,7 +62,6 @@ class GoLiveLocators:
 
     Campaign_wise_geo = "//button[normalize-space()='Campaign Wise']"
     Next_Button_To_Creative = "//button[normalize-space()='Next Step']"
-    SAVE_DRAFT_BUTTON = "(//button[contains(text(),'Save as Draft')])[1]"
     Creative_Specifications_tab = "//a[normalize-space()='Creative Specifications']"
     SAVE_DRAFT_BUTTON = "//button[contains(text(),'Save as Draft')]"
     DRAFT_SUCCESS_TOAST = "//div[@aria-label='Draft Saved Successfully!']"
@@ -78,3 +77,16 @@ class GoLiveLocators:
     CREATIVE_CTA_INPUT = "(//input[@placeholder='Enter CTA'])[{}]"
     CREATIVE_COMPANION_BANNER_INPUT = "(//input[@formcontrolname='campBannerUrl'])[{}]"
     CREATIVE_LANDING_PAGE_URL_INPUT = "(//input[@formcontrolname='landingPage'])[{}]"
+
+
+        # --- KPI Section ---
+    PRIMARY_KPI_DROPDOWN = "//select[@formcontrolname='primary']"
+    PRIMARY_KPI_PERCENTAGE = "//input[@formcontrolname='primaryPercent']"
+
+
+    contextual_tab = "//div[@class='applet-head']/a[normalize-space()='Contextual Triggers']"
+    CONTEXTUAL_SHEET = "//a[contains(@class,'btn') and contains(text(),'Go to context sheet')]"
+    SYCN_SHEET_BUTTON = "(//button[normalize-space()='Sync'])[1]"
+
+
+    

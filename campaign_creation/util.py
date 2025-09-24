@@ -6,16 +6,18 @@ from datetime import datetime, timedelta
 from go_live_locators import GoLiveLocators
 import sys
 import os
+import pandas as pd
 from excel_reader_golive import read_test_data
+import openpyxl
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 # ✅ Correct path to your Excel data file
 test_data = read_test_data("/Users/priyayadav/Downloads/Playwrite_Automation/ACM/campaign_creation/Budget & Creative Table Validations.xlsx")
 
-
 today = datetime.today().strftime("%Y-%m-%d")
 
-end_date = (datetime.today() + timedelta(days=90)).strftime("%Y-%m-%d")
+end_date = (datetime.today() + timedelta(days=30)).strftime("%Y-%m-%d")
 
 def split_date_range(page, start_date_str, end_date_str, n_groups):
     start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
@@ -68,6 +70,19 @@ def set_date_via_js(page, xpath, date_str, description):
     except Exception as e:
         print(f"⚠️ Failed to set {description}: {e}")
 
+def go_to_golive_setup(browser_context):
+    """
+    Navigate to the Go Live setup page for the environment chosen at session start.
+    """
+    page = browser_context
+    env = page.selected_env   # environment selected during login
+    base_url = env["base_url"]
+
+    full_url = f"{base_url}/go-live/setup"
+    logger.info(f"Navigating to: {full_url}")
+    page.goto(full_url)
+    page.wait_for_load_state("networkidle")
+    return page
 
 def click_date_icon_and_select(page, icon_xpath, date_xpath_template, date_str, description):
     try:
@@ -205,7 +220,7 @@ def geo_type_selection(page, geo_type):
             page.wait_for_timeout(1000)  # Wait for suggestions to load
             
             # Click on the first matching country (India)
-            page.click("(//i[contains(@class,'svg right-icon')])[1]")
+            page.click("(//div[@id='geoModal']//i[contains(@class,'svg right-icon')])[1]")
             
             # Click Done
             page.click("//button[normalize-space()='Done']")
@@ -230,10 +245,10 @@ def add_creative_rows_and_assign_budget_groups(page, data):
 
     # Add extra creative rows if needed
     for i in range(count - 1):  # First row is already present
-        page.click("//button[@class='i-btn primary t-left']")
+        page.click("//button[contains(@class,'i-btn') and contains(@class,'primary') and contains(@class,'t-left')]")
         page.wait_for_timeout(500)  # wait for row to render
 
-    # Select Budget Groups in each creative row
+    # Select Budget Groups in each creative row 
     for i in range(count):
         budget_group_label = f"BUDGET GROUP{i + 1}"
         dropdown_xpath = f"(//select[@formcontrolname='creativeGroup'])[{i + 1}]"
@@ -277,29 +292,36 @@ def set_creative_flight_dates_split(page, n_groups):
         set_date_via_js(page, start_date_xpath, start, f"Creative Start Date Row {i + 1}")
         set_date_via_js(page, end_date_xpath, end, f"Creative End Date Row {i + 1}")
 
-def fill_creative_section_auto(page):
+def fill_creative_section_auto(page, ad_format_label, duration_value, yt_urls=None, max_count=None):
+    """
+    yt_urls: list of YouTube URLs. Index 0 used for row 1, etc.
+             If shorter than rows, extra rows won't get YT URLs.
+    max_count: if given, stop after filling this many rows even if more rows exist.
+    """
+    if yt_urls is None:
+        yt_urls = ["https://www.youtube.com/watch?v=3P7EVPGau0I&list=RD3P7EVPGau0I&start_radio=1","https://www.youtube.com/watch?v=ZHzTI5YCksY&list=RDZHzTI5YCksY&start_radio=1","https://www.youtube.com/watch?v=OLphjhpcMpM&list=RDOLphjhpcMpM&start_radio=1", "https://www.youtube.com/watch?v=YuepsTaJMOc&list=RDYuepsTaJMOc&start_radio=1"]  # default empty list
+
     index = 1
     while True:
+        # --- exit conditions ---
         file_input_locator = page.locator(GoLiveLocators.CREATIVE_FILE_NAME_INPUT.format(index))
-        try:
-            if file_input_locator.count() == 0:
-                print(f"✅ No more creative rows found at index {index}. Exiting loop.")
-                break
-        except Exception as e:
-            print(f"✅ Exiting: creative row {index} not found: {e}")
+        if file_input_locator.count() == 0:
+            print(f"✅ No more creative rows found at index {index}. Exiting loop.")
+            break
+        if max_count and index > max_count:
+            print(f"✅ Reached max_count={max_count}. Stopping loop.")
             break
 
         # --- Ad Format ---
         try:
-            page.select_option(GoLiveLocators.CREATIVE_AD_FORMAT_DROPDOWN.format(index), label="Skip")
+            page.select_option(GoLiveLocators.CREATIVE_AD_FORMAT_DROPDOWN.format(index), label=ad_format_label)
             print(f"✅ Selected Ad Format for row {index}")
         except Exception as e:
             print(f"⚠️ Failed to select Ad Format for row {index}: {e}")
 
         # --- Duration ---
         try:
-            
-            page.fill(GoLiveLocators.CREATIVE_DURATION_INPUT.format(index), "10")
+            page.fill(GoLiveLocators.CREATIVE_DURATION_INPUT.format(index), duration_value)
             print(f"✅ Set Duration for row {index} to 10")
         except Exception as e:
             print(f"⚠️ Failed to set Duration for row {index}: {e}")
@@ -314,20 +336,33 @@ def fill_creative_section_auto(page):
 
         # --- YouTube URL ---
         try:
-            yt_url = f"https://www.youtube.com/watch?v=_Td7JjCTfyc"
-            page.fill(GoLiveLocators.CREATIVE_YT_URL_INPUT.format(index), yt_url)
-            print(f"✅ Set YT URL for row {index} to {yt_url}")
+            if index <= len(yt_urls):  # pick from array if present
+                yt_url = yt_urls[index - 1]
+                page.fill(GoLiveLocators.CREATIVE_YT_URL_INPUT.format(index), yt_url)
+                print(f"✅ Set YT URL for row {index} to {yt_url}")
+            else:
+                print(f"ℹ️ No YT URL provided for row {index}, skipping")
         except Exception as e:
             print(f"⚠️ Failed to set YT URL for row {index}: {e}")
 
         index += 1
 
 
+def fill_creative_details_section(page, landing_urls=None, max_count=None):
+    """
+    landing_urls: list of Landing Page URLs. Index 0 used for row 1, etc.
+    max_count: if given, stop after filling this many rows.
+    """
+    if landing_urls is None:
+        landing_urls = ["https://Nykaa.com","https://amazon.in","https://flipkart.com","https://myntra.com"]  # default URL
 
-def fill_creative_details_section(page):
     index = 1
     while True:
         try:
+            if max_count and index > max_count:
+                print(f"✅ Reached max_count={max_count}. Stopping loop.")
+                break
+
             headline_xpath = GoLiveLocators.CREATIVE_HEADLINE_INPUT.format(index)
             cta_xpath = GoLiveLocators.CREATIVE_CTA_INPUT.format(index)
             companion_xpath = GoLiveLocators.CREATIVE_COMPANION_BANNER_INPUT.format(index)
@@ -335,11 +370,80 @@ def fill_creative_details_section(page):
 
             page.fill(headline_xpath, f"Headline {index}")
             page.fill(cta_xpath, f"CTA {index}")
-            page.fill(companion_xpath, f"https://example.com/banner{index}")
-            page.fill(landing_xpath, f"https://example.com/landing{index}")
+
+            # Companion banner optional
+            # page.fill(companion_xpath, f"https://example.com/banner{index}")
+
+            # Landing page pick from array if present
+            if index <= len(landing_urls):
+                landing_url = landing_urls[index - 1]
+                page.fill(landing_xpath, landing_url)
+                print(f"✅ Set Landing Page URL for row {index} to {landing_url}")
+            else:
+                print(f"ℹ️ No Landing Page URL provided for row {index}, skipping")
 
             print(f"✅ Filled creative details for row {index}")
             index += 1
         except Exception:
             print(f"⏹️ No more Creative Details rows found after row {index - 1}")
             break
+
+def cmd_arrow_up(page):
+    time.sleep(0.3)
+    page.keyboard.press("ArrowUp")
+    time.sleep(0.3)
+    page.keyboard.press("ArrowUp")
+    time.sleep(0.3)
+    page.keyboard.press("ArrowUp")
+    time.sleep(0.3)
+    page.keyboard.press("ArrowUp")
+    
+
+def fill_google_sheet_from_excel_in_new_tab(context, excel_path, sheet_name="ContexData"):
+
+
+    df = pd.read_excel(excel_path, sheet_name=sheet_name)
+    df = df[["Tactics", "Broad Triggers", "Triggers"]].dropna(how="all")
+
+    # Wait for Google Sheet tab
+    new_page = context.wait_for_event("page")
+    new_page.wait_for_load_state("domcontentloaded")
+    
+    def fill_column(values):
+        """Helper to fill one Google Sheet column vertically"""
+        # Go to starting cell (like "C2", "D2", etc.)
+        # Go to C2 first
+    
+
+    def fill_column(values):
+        time.sleep(0.3)
+        new_page.keyboard.press("ArrowRight")
+        time.sleep(0.3)  # from header row to row2
+        new_page.keyboard.press("ArrowDown") # move to column C
+        for v in values:
+            if pd.notna(v):
+                new_page.keyboard.type(str(v))
+            new_page.keyboard.press("ArrowDown")   # ✅ move down
+            time.sleep(0.3)
+
+    # ✅ Fill Tactics in column C
+    fill_column(df["Tactics"].tolist())
+    print("✅ Filled Tactics in column C")
+
+    # ✅ Move to column D row2
+    time.sleep(0.3)
+    cmd_arrow_up(new_page)  # go back to row2        # go to D
+    fill_column(df["Broad Triggers"].tolist())
+    print("✅ Filled Broad Triggers in column D")
+
+    # ✅ Move to column E row2
+    time.sleep(0.3)
+    cmd_arrow_up(new_page) 
+    fill_column(df["Triggers"].tolist())
+    print("✅ Filled Triggers in column E")
+    
+    new_page.keyboard.press("Meta+S")  # Cmd+S to save
+    time.sleep(2)
+    main_page = context.pages[0] 
+    main_page.bring_to_front()  
+    return main_page
